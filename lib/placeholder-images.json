@@ -1,0 +1,60 @@
+{
+  "hero": {
+
+    
+      "url": "/hero_first.jpg",
+      "alt": "Service center with expert technician"
+    
+    
+  },
+  "gallery": [
+
+      {
+      "url": "/hero_sec.jpg",
+      "alt": "Service center storefront"
+    },
+{
+    "url": "/Untitled_design.png",
+    "alt": "BEST ELECTRICALS Service Center"
+}  
+    
+  
+  ],
+
+
+
+  "gallery2": [
+
+   
+
+{
+    "url": "/cc.jpg",
+    "alt": "BEST ELECTRICALS Service Center"
+},{
+    "url": "/dd.webp",
+    "alt": "BEST ELECTRICALS Service Center"},
+   
+   
+    {
+    "url": "/hh.jpg",
+    "alt": "BEST ELECTRICALS Service Center"},
+    {
+    "url": "/ii.webp",
+    "alt": "BEST ELECTRICALS Service Center"},
+    {
+    "url": "/jj.jpg",
+    "alt": "BEST ELECTRICALS Service Center"},
+    {
+    "url": "/kk.jpg",
+    "alt": "BEST ELECTRICALS Service Center"},
+    {
+    "url": "/ll.webp",
+    "alt": "BEST ELECTRICALS Service Center"},
+    {
+    "url": "/mm.webp",
+    "alt": "BEST ELECTRICALS Service Center"}
+  
+    
+  
+  ]
+}
