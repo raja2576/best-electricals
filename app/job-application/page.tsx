@@ -18,7 +18,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -35,11 +34,11 @@ const formSchema = z.object({
   phoneNumber: z.string().min(10, 'Phone number must be at least 10 digits'),
   qualification: z.string().min(1, 'Qualification is required'),
   age: z.string().min(1, 'Age is required'),
-  sex: z.enum(['Male', 'Female', 'Other'], { errorMap: () => ({ message: 'Please select a gender' }) }),
+  sex: z.enum(['Male', 'Female', 'Other']),
   dob: z.string().min(1, 'Date of birth is required'),
   aadhaarNumber: z.string().min(12, 'Aadhaar number must be 12 digits'),
   panNumber: z.string().min(10, 'PAN number is required').regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Invalid PAN format'),
-  jobCategory: z.enum(['Helper', 'Winder', 'Complaint', 'FieldMechanic', 'AllRounder'], { errorMap: () => ({ message: 'Please select a job category' }) }),
+  jobCategory: z.enum(['Helper', 'Winder', 'Complaint', 'FieldMechanic', 'AllRounder']),
   photo: z.any().refine((file) => file && file.size > 0, 'Photo is required'),
   agreeTerms: z.boolean().refine((val) => val === true, {
     message: 'You must agree to the employment terms',
@@ -51,12 +50,16 @@ const formSchema = z.object({
   signatureDate: z.string().min(1, 'Date is required'),
 });
 
+type FormType = z.infer<typeof formSchema>;
+
 export default function JobApplicationPage() {
   const [isPending, setIsPending] = React.useState(false);
-  const [state, setState] = React.useState<any>({ success: false, message: '' });
+  const [state, setState] = React.useState<{ success?: boolean; message?: string }>({});
   const [photoName, setPhotoName] = React.useState<string>('');
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const alertRef = React.useRef<HTMLDivElement | null>(null);
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<FormType>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: '',
@@ -69,6 +72,7 @@ export default function JobApplicationPage() {
       aadhaarNumber: '',
       panNumber: '',
       jobCategory: 'Helper',
+      photo: undefined as any,
       agreeTerms: false,
       agreeDisclaimer: false,
       signature: '',
@@ -76,28 +80,52 @@ export default function JobApplicationPage() {
     },
   });
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    setIsPending(true);
-    setState({ success: false, message: '' });
-
-    const formData = new FormData();
-    Object.entries(values).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && key !== 'photo') {
-        formData.append(key, String(value));
-      }
-    });
-
-    if (values.photo && values.photo instanceof File) {
-      formData.append('photo', values.photo);
+  React.useEffect(() => {
+    if (state.message && alertRef.current) {
+      alertRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      alertRef.current.focus();
     }
+  }, [state.message]);
 
-    const result = await submitJobApplication(null, formData);
-    setState(result);
-    setIsPending(false);
+  const onSubmit = async (values: FormType) => {
+    setIsPending(true);
+    setState({});
 
-    if (result.success) {
-      form.reset();
-      setPhotoName('');
+    try {
+      const formData = new FormData();
+      formData.append('name', String(values.name));
+      formData.append('fullAddress', String(values.fullAddress));
+      formData.append('phoneNumber', String(values.phoneNumber));
+      formData.append('qualification', String(values.qualification));
+      formData.append('age', String(values.age));
+      formData.append('sex', String(values.sex));
+      formData.append('dob', String(values.dob));
+      formData.append('aadhaarNumber', String(values.aadhaarNumber));
+      formData.append('panNumber', String(values.panNumber));
+      formData.append('jobCategory', String(values.jobCategory));
+      formData.append('signature', String(values.signature));
+      formData.append('signatureDate', String(values.signatureDate));
+      formData.append('agreeTerms', values.agreeTerms ? 'true' : 'false');
+      formData.append('agreeDisclaimer', values.agreeDisclaimer ? 'true' : 'false');
+
+      const photoFile = (values as any).photo as File | undefined;
+      if (photoFile && photoFile instanceof File) {
+        formData.append('photo', photoFile);
+      }
+
+      const result = await submitJobApplication(null, formData);
+      setState(result as any);
+
+      if (result.success) {
+        form.reset();
+        setPhotoName('');
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+    } catch (err) {
+      console.error('Submit error (client):', err);
+      setState({ success: false, message: 'Unexpected error. Please try again.' });
+    } finally {
+      setIsPending(false);
     }
   };
 
@@ -118,19 +146,27 @@ export default function JobApplicationPage() {
           </CardHeader>
 
           <CardContent className="pt-8">
-            {state.message && (
-              <Alert className={`mb-6 ${state.success ? 'border-green-500' : 'border-destructive'}`}>
-                {state.success ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 text-destructive" />
-                )}
-                <AlertDescription>{state.message}</AlertDescription>
-              </Alert>
-            )}
+            {/* ALERT — updated styling: bold blue text for success */}
+            <div ref={alertRef} tabIndex={-1} aria-live="polite" aria-atomic="true" className="mb-6">
+              {state.message && (
+                <Alert className={`mb-6 ${state.success ? 'border-green-500 bg-green-50' : 'border-destructive bg-red-50'}`}>
+                  {state.success ? (
+                    <CheckCircle2 className="h-5 w-5 text-blue-700" />
+                  ) : (
+                    <AlertCircle className="h-5 w-5 text-destructive" />
+                  )}
+
+                  {/* Success message: bold blue text; Error message: default destructive */}
+                  <AlertDescription className={`ml-3 ${state.success ? 'font-extrabold text-blue-700' : 'ml-3'}`}>
+                    {state.message}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
 
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                {/* (form content unchanged) */}
                 {/* Applicant Details Section */}
                 <div className="border rounded-lg p-6 bg-secondary/50">
                   <h3 className="text-xl font-semibold mb-6">Applicant Details</h3>
@@ -339,7 +375,7 @@ export default function JobApplicationPage() {
                     )}
                   />
                   {form.formState.errors.agreeTerms && (
-                    <p className="text-sm text-destructive mt-2">{form.formState.errors.agreeTerms.message}</p>
+                    <p className="text-sm text-destructive mt-2">{(form.formState.errors.agreeTerms as any).message}</p>
                   )}
                 </div>
 
@@ -349,12 +385,17 @@ export default function JobApplicationPage() {
                   <FormField
                     control={form.control}
                     name="photo"
-                    render={({ field: { onChange, value, ...field } }) => (
+                    render={({ field: { onChange, ref } }) => (
                       <FormItem>
                         <FormLabel>Paste Photo (Passport Size)</FormLabel>
                         <FormControl>
                           <div className="flex items-center gap-4">
-                            <Input
+                            <input
+                              ref={(el) => {
+                                fileInputRef.current = el;
+                                if (typeof ref === 'function') ref(el);
+                                else if (ref && 'current' in ref) (ref as any).current = el;
+                              }}
                               type="file"
                               accept="image/*"
                               onChange={(e) => {
@@ -362,23 +403,24 @@ export default function JobApplicationPage() {
                                 if (file) {
                                   onChange(file);
                                   setPhotoName(file.name);
+                                } else {
+                                  onChange(undefined);
+                                  setPhotoName('');
                                 }
                               }}
-                              {...field}
                             />
                             {photoName && (
                               <span className="text-sm text-green-600">{photoName}</span>
                             )}
                           </div>
                         </FormControl>
-                        <FormDescription>Upload a recent passport-sized photo (Max 5MB)</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
 
-                {/* Disclaimer Section */}
+                {/* Disclaimer */}
                 <div className="border rounded-lg p-6 bg-red-50 dark:bg-red-950/20">
                   <h3 className="text-xl font-semibold mb-4">Disclaimer</h3>
                   <p className="text-sm mb-4 leading-relaxed">
@@ -401,11 +443,11 @@ export default function JobApplicationPage() {
                     )}
                   />
                   {form.formState.errors.agreeDisclaimer && (
-                    <p className="text-sm text-destructive mt-2">{form.formState.errors.agreeDisclaimer.message}</p>
+                    <p className="text-sm text-destructive mt-2">{(form.formState.errors.agreeDisclaimer as any).message}</p>
                   )}
                 </div>
 
-                {/* Declaration Section */}
+                {/* Declaration */}
                 <div className="border rounded-lg p-6 bg-secondary/50">
                   <h3 className="text-xl font-semibold mb-6">Applicant Declaration and Signature</h3>
                   <p className="text-sm mb-6 leading-relaxed">
